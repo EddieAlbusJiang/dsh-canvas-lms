@@ -3,7 +3,8 @@
 ## Shape of the deliverable
 
 A DSH **Host-only bundle** (`dsh-canvas-lms`): TypeScript source compiled by
-esbuild into a single ESM file, installed as a local directory bundle. There is
+esbuild into a single ESM file (`dist/index.js`, committed so a clone installs
+without a build step), installed as a local directory bundle. There is
 no Client half: the requested capability is "let the agent see recent
 assignments", which is a tool problem, not a UI problem. The one page it serves —
 `/canvas/setup` — is rendered by the Host as a plain document, because it must

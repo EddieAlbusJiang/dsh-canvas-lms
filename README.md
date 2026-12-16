@@ -74,6 +74,11 @@ npm test                       # node:test against a local mock Canvas server
 CANVAS_BASE=... CANVAS_TOKEN=... npm run smoke   # live end-to-end check
 ```
 
+`dist/index.js` is committed on purpose: it is a single self-contained file, so a
+clone can be installed as a bundle without a build step. After changing
+anything under `src/`, run `npm run build` and commit the refreshed `dist/`;
+a stale bundle is the one failure mode this trade-off buys.
+
 `docs/RESEARCH.md` records what the Canvas API actually does (including the
 places where the live site disagrees with the documentation);
 `docs/PLAN.md` records the design.
