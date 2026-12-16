@@ -285,18 +285,30 @@ function assignmentLines(row: AssignmentRow, index: number): string[] {
   return lines
 }
 
+/** Host operations the setup tool needs; optional so tests can omit them. */
+export interface CanvasToolOptions {
+  /** Stores a token; resolves false when this profile has no credential store. */
+  writeToken?: (token: string) => Promise<boolean>
+  /**
+   * Opens the setup page in the user's browser.
+   *
+   * @returns the page URL and whether a browser was actually launched, or
+   *   `undefined` when this profile serves no Web UI.
+   */
+  openSetup?: () => Promise<{ url: string; opened: boolean } | undefined>
+}
+
 /**
  * Register every Canvas tool on the context.
  *
  * @param ctx - the plugin context; registrations are owned by it.
  * @param service - the Canvas service bound to this configuration.
- * @param credentialWriter - stores a token through the credential service;
- *   resolves false when this profile has no credential store.
+ * @param options - Host operations the setup tool delegates to.
  */
 export function registerCanvasTools(
   ctx: ToolHostContext,
   service: CanvasService,
-  credentialWriter: (token: string) => Promise<boolean>,
+  options: CanvasToolOptions = {},
 ): void {
   const config = service.config
   const timeoutMs = config.requestTimeoutMs * 2 + 5_000
@@ -641,19 +653,20 @@ export function registerCanvasTools(
   })
 
   ctx.tools.register({
-    name: 'canvas_login',
+    name: 'canvas_setup',
     host: 'independent',
     description:
-      'Store a Canvas personal access token for this plugin and verify it by reading the account profile. ' +
-      'Call it when Canvas tools report an authentication error, or when the user supplies a new token. ' +
-      'The token is kept in the DSH credential store, never in plugin configuration.',
+      "Open the Canvas setup page in this machine's browser so the user can enter the Canvas site address and a personal " +
+      'access token; the page verifies both against Canvas and saves them. Call it when Canvas tools report that no site or ' +
+      'token is configured, when authentication fails, or when the user wants to change either. Pass token only when a ' +
+      'browser is unavailable: that stores the token directly and verifies it without the page.',
     parameters: {
       type: 'object',
       properties: {
         token: {
           type: 'string',
           description:
-            'Token from Canvas Account > Settings > New Access Token. Omit to check the current login only.',
+            'Personal access token to store directly, without opening the page. Omit to open the setup page instead.',
         },
       },
       additionalProperties: false,
@@ -661,37 +674,57 @@ export function registerCanvasTools(
     output: { schema: OUTPUT_SCHEMA, render: (_args: unknown, value: unknown) => renderSummary(value) },
     timeoutMs,
     isConcurrencySafe: () => false,
-    presentCall: () => ({ card: 'generic', kind: 'other', title: 'Canvas login' }),
+    presentCall: () => ({ card: 'generic', kind: 'other', title: 'Canvas setup' }),
     async execute(args: unknown) {
-      const candidate = isRecord(args) && typeof args.token === 'string' ? args.token.trim() : ''
-      if (candidate !== '' && candidate.length < 10) {
-        throw new Error('That does not look like a Canvas access token; tokens are long opaque strings.')
-      }
+      const token = isRecord(args) && typeof args.token === 'string' ? args.token.trim() : ''
       try {
-        const site = service.requireBaseUrl()
-        let stored = false
-        if (candidate !== '') {
-          stored = await credentialWriter(candidate)
-          if (!stored) {
+        if (token === '') {
+          const opened = await options.openSetup?.()
+          if (opened === undefined) {
             return {
               summary:
-                'This profile has no credential store, so the token cannot be saved. Set the environment variable named by ' +
-                `tokenEnv (${config.tokenEnv}) before starting DSH, or put the token in the apiToken config field.`,
+                'This profile has no reachable Web UI, so the setup page cannot be opened. Pass a personal access token to ' +
+                `canvas_setup instead, or set the environment variable named by tokenEnv (${config.tokenEnv}).`,
               ok: false,
-              stored: false,
+              pageOpened: false,
             }
+          }
+          return {
+            summary: opened.opened
+              ? `已在浏览器打开 Canvas 配置页。填入站点地址与访问令牌后点「保存并验证」：\n${opened.url}`
+              : `无法自动启动浏览器，请手动打开下面的地址：\n${opened.url}`,
+            ok: true,
+            pageOpened: opened.opened,
+            url: opened.url,
+          }
+        }
+
+        if (token.length < 8) {
+          throw new CanvasArgumentError('That does not look like a Canvas access token; tokens are long opaque strings.')
+        }
+        const site = service.requireBaseUrl()
+        const stored = (await options.writeToken?.(token)) ?? false
+        if (!stored) {
+          return {
+            summary:
+              'This profile has no credential store, so the token cannot be saved. Open the setup page instead, or set the ' +
+              `environment variable named by tokenEnv (${config.tokenEnv}) before starting DSH.`,
+            ok: false,
+            stored: false,
           }
         }
         const client = await service.client()
         const self = await getSelf(client)
         const identity = firstText(self.name, self.short_name) ?? `user ${self.id ?? '?'}`
         const resolved = await service.resolveToken()
-        const lines = [
-          `${candidate === '' ? 'Canvas login is working' : 'Canvas token saved and verified'}: ${identity}.`,
-          `Site: ${site}`,
-          `Token source: ${resolved.source}.`,
-        ]
-        return { summary: lines.join('\n'), ok: true, stored, identity, site, tokenSource: resolved.source }
+        return {
+          summary: `Canvas token saved and verified: ${identity}.\nSite: ${site}\nToken source: ${resolved.source}.`,
+          ok: true,
+          stored: true,
+          identity,
+          site,
+          tokenSource: resolved.source,
+        }
       } catch (error) {
         throw new Error(describeFailure(error))
       }

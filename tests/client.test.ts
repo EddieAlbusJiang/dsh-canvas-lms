@@ -140,7 +140,7 @@ test('a 401 carries the Canvas reason and the login hint', async () => {
       assert.ok(error instanceof CanvasApiError)
       assert.equal(error.code, 'canvas-unauthorized')
       assert.match(error.message, /Invalid access token\./)
-      assert.match(error.toolMessage, /canvas_login/)
+      assert.match(error.toolMessage, /canvas_setup/)
       return true
     })
   } finally {

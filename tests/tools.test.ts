@@ -3,7 +3,7 @@ import test, { after } from 'node:test'
 
 import { resolveConfig } from '../src/config.js'
 import { CanvasService } from '../src/service.js'
-import { registerCanvasTools, type ToolHostContext } from '../src/tools.js'
+import { registerCanvasTools, type CanvasToolOptions, type ToolHostContext } from '../src/tools.js'
 import { startMockCanvas, type MockCanvas, type MockHandler } from './mock-canvas.js'
 
 const DAY = 86_400_000
@@ -20,7 +20,13 @@ interface Harness {
   definitions: Map<string, { name: string; parameters: Record<string, unknown> }>
 }
 
-async function harnessFor(handler: MockHandler, rawConfig: Record<string, unknown> = {}): Promise<Harness> {
+const SETUP_URL = 'http://127.0.0.1:3080/canvas/setup'
+
+async function harnessFor(
+  handler: MockHandler,
+  rawConfig: Record<string, unknown> = {},
+  toolOptions: CanvasToolOptions = {},
+): Promise<Harness> {
   const mock = await startMockCanvas(handler)
   openMocks.push(mock)
   const config = resolveConfig({
@@ -48,7 +54,11 @@ async function harnessFor(handler: MockHandler, rawConfig: Record<string, unknow
     },
     get: () => undefined,
   }
-  registerCanvasTools(ctx, service, async () => true)
+  registerCanvasTools(ctx, service, {
+    writeToken: async () => true,
+    openSetup: async () => ({ url: SETUP_URL, opened: true }),
+    ...toolOptions,
+  })
   return {
     definitions,
     async call(name, args = {}) {
@@ -299,15 +309,47 @@ test('assignment detail strips HTML from the description', async () => {
   assert.match(result.summary, /Description:\nRead chapter 3 & 4/)
 })
 
-test('canvas_login stores the token and reports the identity', async () => {
+test('canvas_setup opens the setup page in the browser', async () => {
+  const harness = await harnessFor(() => ({ body: [] }))
+  const result = await harness.call('canvas_setup', {})
+  assert.equal(result.ok, true)
+  assert.equal(result.pageOpened, true)
+  assert.equal(result.url, SETUP_URL)
+  assert.match(result.summary, /已在浏览器打开/)
+})
+
+test('canvas_setup reports the link when no browser can be launched', async () => {
+  const harness = await harnessFor(() => ({ body: [] }), {}, {
+    openSetup: async () => ({ url: SETUP_URL, opened: false }),
+  })
+  const result = await harness.call('canvas_setup', {})
+  assert.equal(result.ok, true)
+  assert.equal(result.pageOpened, false)
+  assert.match(result.summary, /请手动打开/)
+  assert.match(result.summary, /canvas\/setup/)
+})
+
+test('canvas_setup explains itself when the profile serves no Web UI', async () => {
+  const harness = await harnessFor(() => ({ body: [] }), {}, { openSetup: undefined })
+  const result = await harness.call('canvas_setup', {})
+  assert.equal(result.ok, false)
+  assert.match(result.summary, /no reachable Web UI/)
+})
+
+test('canvas_setup stores a token directly when given one', async () => {
   const harness = await harnessFor((url) => {
     if (url.pathname === '/api/v1/users/self') return { body: { id: 1001234, name: 'Sample Student' } }
     return { status: 404, body: { errors: [{ message: 'nope' }] } }
   })
-  const result = await harness.call('canvas_login', { token: 'a-very-long-token-value' })
+  const result = await harness.call('canvas_setup', { token: 'a-very-long-token-value' })
   assert.equal(result.ok, true)
   assert.equal(result.stored, true)
   assert.match(result.summary, /Sample Student/)
+})
+
+test('canvas_setup rejects a token that is obviously not one', async () => {
+  const harness = await harnessFor(() => ({ body: [] }))
+  await assert.rejects(harness.call('canvas_setup', { token: 'short' }), /does not look like a Canvas access token/)
 })
 
 test('invalid arguments are rejected before any request', async () => {
@@ -335,15 +377,15 @@ function staticHost(): { ctx: ToolHostContext; definitions: Map<string, { execut
 test('an unconfigured site reports what to set', async () => {
   const service = new CanvasService(resolveConfig({}), async () => ({ token: 't', source: 'record' }))
   const { ctx, definitions } = staticHost()
-  registerCanvasTools(ctx, service, async () => false)
+  registerCanvasTools(ctx, service, { writeToken: async () => false })
   await assert.rejects(definitions.get('canvas_courses')!.execute({}), /No Canvas site is configured[\s\S]*baseUrl/)
 })
 
 test('a missing token is reported as a configuration problem', async () => {
   const service = new CanvasService(resolveConfig({ baseUrl: 'https://canvas.example.edu' }), async () => {
-    throw new Error('No Canvas access token is configured. Run the canvas_login tool')
+    throw new Error('No Canvas access token is configured. Run the canvas_setup tool')
   })
   const { ctx, definitions } = staticHost()
-  registerCanvasTools(ctx, service, async () => false)
-  await assert.rejects(definitions.get('canvas_courses')!.execute({}), /canvas_login/)
+  registerCanvasTools(ctx, service, { writeToken: async () => false })
+  await assert.rejects(definitions.get('canvas_courses')!.execute({}), /canvas_setup/)
 })

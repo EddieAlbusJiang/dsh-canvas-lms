@@ -16,8 +16,7 @@ in-process cache.
 | `canvas_courses` | Which courses exist, with the ids the other tools take | `GET /api/v1/courses` |
 | `canvas_course_assignments` | One course's assignments by bucket, with submission state | `GET /api/v1/courses/:id/assignments` |
 | `canvas_assignment_detail` | One assignment's description, due/lock times, points, submission and grade | `GET /api/v1/courses/:id/assignments/:aid` |
-| `canvas_login` | Store and verify the personal access token | `GET /api/v1/users/self` |
-| `canvas_setup` | Return the local URL of the browser setup page | — |
+| `canvas_setup` | Open the browser setup page; with a `token` argument, store and verify one directly | `GET /api/v1/users/self` |
 
 ## Setup
 
@@ -28,8 +27,9 @@ in-process cache.
    (*Account* > *Settings* > *New Access Token*), then press **保存并验证**.
    The page proves both against Canvas before saving: the token goes to the DSH
    credential store, and the site address is written into the plugin config.
-3. Without a browser, run `canvas_login` with the token instead, or export
-   `CANVAS_API_TOKEN` before starting DSH.
+3. Without a browser, pass the token instead — `canvas_setup` with a `token`
+   argument stores and verifies it — or export `CANVAS_API_TOKEN` before
+   starting DSH.
 
 The token goes into the DSH credential store, never into `cordis.patch.yml`. If
 the profile has no credential store, set the environment variable named by

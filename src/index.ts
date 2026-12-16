@@ -3,13 +3,15 @@
  * has a Web server — a small setup page at `/canvas/setup` where the site address
  * and access token can be entered and saved without touching a YAML file.
  *
- * The token is resolved per call, so a token saved from the page (or through
- * `canvas_login`) takes effect immediately, without a restart.
+ * The token is resolved per call, so a token saved from the page (or handed to
+ * the `canvas_setup` tool directly) takes effect immediately, without a restart.
  */
+
+import { spawn } from 'node:child_process'
 
 import { CanvasClient } from './canvas-client.js'
 import { getSelf } from './canvas-api.js'
-import { normalizeBaseUrl, resolveConfig } from './config.js'
+import { resolveConfig } from './config.js'
 import { CanvasApiError, describeFailure } from './errors.js'
 import { firstText } from './format.js'
 import { TOKEN_RECORD_KEY, CanvasService, type ResolvedToken } from './service.js'
@@ -51,13 +53,6 @@ interface PluginContext extends ToolHostContext {
 const SETUP_PATH = '/canvas/setup'
 const MAX_FORM_BYTES = 8 * 1024
 
-const OUTPUT_SCHEMA = {
-  type: 'object',
-  additionalProperties: true,
-  properties: { summary: { type: 'string' } },
-  required: ['summary'],
-} as const
-
 function credentialStore(ctx: PluginContext): CredentialStore | undefined {
   try {
     const candidate = ctx.get('credentials') as Partial<CredentialStore> | undefined
@@ -93,6 +88,47 @@ async function readBody(request: any, limit: number): Promise<string> {
   return data
 }
 
+/** Whether a URL points at this machine; only then is launching a browser meaningful. */
+function isLoopbackUrl(value: string): boolean {
+  try {
+    const host = new URL(value).hostname.toLowerCase()
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Hand a URL to the platform's default handler.
+ *
+ * @param url - the page to open.
+ * @returns true when the launcher started; false when it could not.
+ */
+function openInBrowser(url: string): Promise<boolean> {
+  const [command, args] =
+    process.platform === 'win32'
+      ? ['cmd', ['/c', 'start', '', url]]
+      : process.platform === 'darwin'
+        ? ['open', [url]]
+        : ['xdg-open', [url]]
+  return new Promise<boolean>((resolve) => {
+    try {
+      const child = spawn(command, args, { detached: true, stdio: 'ignore' })
+      let settled = false
+      const settle = (value: boolean): void => {
+        if (settled) return
+        settled = true
+        child.unref()
+        resolve(value)
+      }
+      child.once('spawn', () => settle(true))
+      child.once('error', () => settle(false))
+    } catch {
+      resolve(false)
+    }
+  })
+}
+
 /**
  * Activate the plugin.
  *
@@ -120,7 +156,7 @@ export function apply(ctx: PluginContext, rawConfig: unknown): void {
     }
     if (config.apiToken !== undefined) return { token: config.apiToken, source: 'config' }
     throw new CanvasApiError('canvas-not-configured', 'No Canvas access token is configured.', {
-      hint: `Run the canvas_login tool with a personal access token, open the canvas_setup page, or export ${config.tokenEnv}, or set apiToken in the plugin config.`,
+      hint: `Run the canvas_setup tool to open the setup page, or pass a token to it directly, or export ${config.tokenEnv}, or set apiToken in the plugin config.`,
     })
   }
 
@@ -132,7 +168,16 @@ export function apply(ctx: PluginContext, rawConfig: unknown): void {
   }
 
   const service = new CanvasService(config, resolveToken)
-  registerCanvasTools(ctx, service, writeToken)
+
+  /** Open the setup page for this Host, when it serves one locally. */
+  const openSetup = async (): Promise<{ url: string; opened: boolean } | undefined> => {
+    const base = pageBaseUrl(ctx)
+    if (base === undefined) return undefined
+    const url = `${base}${SETUP_PATH}`
+    return { url, opened: isLoopbackUrl(base) ? await openInBrowser(url) : false }
+  }
+
+  registerCanvasTools(ctx, service, { writeToken, openSetup })
 
   /** Persist a new site address through the config editor, when available. */
   const saveBaseUrl = async (baseUrl: string): Promise<SaveBaseUrlOutcome> => {
@@ -240,38 +285,4 @@ export function apply(ctx: PluginContext, rawConfig: unknown): void {
     })
   }
 
-  ctx.tools.register({
-    name: 'canvas_setup',
-    host: 'independent',
-    description:
-      'Open the Canvas setup page in a browser to enter the site address and personal access token; saving verifies ' +
-      'them against Canvas and stores both. Returns a local URL. Use it when Canvas tools report that no site or token ' +
-      'is configured, or when the user wants to change either.',
-    parameters: { type: 'object', properties: {}, additionalProperties: false },
-    output: {
-      schema: OUTPUT_SCHEMA,
-      render: (_args: unknown, value: unknown) => {
-        const summary = (value as { summary?: unknown } | null)?.summary
-        return [{ type: 'text', text: typeof summary === 'string' ? summary : '' }]
-      },
-    },
-    timeoutMs: 10_000,
-    isConcurrencySafe: () => true,
-    presentCall: () => ({ card: 'generic', kind: 'other', title: 'Canvas setup page' }),
-    async execute() {
-      const base = pageBaseUrl(ctx)
-      if (base === undefined) {
-        return {
-          summary:
-            'This profile has no reachable Web UI, so the setup page cannot be opened. ' +
-            'Use the canvas_login tool with a token, or set the environment variable named by tokenEnv.',
-        }
-      }
-      const url = `${base}${SETUP_PATH}`
-      return {
-        summary: `在浏览器中打开下面的地址，填写 Canvas 站点与访问令牌，保存时会自动验证并写入设置：\n${url}`,
-        url,
-      }
-    },
-  })
 }

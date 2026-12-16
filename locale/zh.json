@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Canvas 课程作业",
-    "description": "让 agent 读取 Canvas LMS 站点上近期与即将到期的课程作业：截止时间、提交状态、分值与作业说明。用 canvas_setup 工具打开浏览器配置页，填入站点地址（例如 https://oc.sjtu.edu.cn）与个人访问令牌（Canvas：账户 > 设置 > 新建访问令牌），点保存即可：页面会先向 Canvas 验证，再把令牌存入 DSH 凭据库（不写入配置文件）。也可以改用 canvas_login 工具，无需浏览器。插件只读取该站点的 Canvas REST API，不会向 Canvas 写入任何内容；关掉插件后 agent 只是没有这些 Canvas 工具。",
+    "description": "让 agent 读取 Canvas LMS 站点上近期与即将到期的课程作业：截止时间、提交状态、分值与作业说明。canvas_setup 工具会在本机浏览器打开配置页，填入站点地址（例如 https://oc.sjtu.edu.cn）与个人访问令牌（Canvas：账户 > 设置 > 新建访问令牌）并保存：页面先向 Canvas 验证，再把令牌存入 DSH 凭据库（不写入配置文件）。没有浏览器时，同一个工具也可以直接接收 token 参数。插件只读取该站点的 Canvas REST API，不会向 Canvas 写入任何内容；关掉插件后 agent 只是没有这些 Canvas 工具。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

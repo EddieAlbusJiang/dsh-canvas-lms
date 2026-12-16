@@ -11,7 +11,8 @@ work before the plugin is configured, when no Client bundle can know anything.
 
 ## Setup page
 
-`GET /canvas/setup` returns a form for the site address and the access token;
+`canvas_setup` launches this machine's browser at `GET /canvas/setup`, which
+returns a form for the site address and the access token;
 `POST` to the same path verifies the pair against Canvas and then persists it.
 It follows the pattern of the WeChat bridge's `/weixin/login` page rather than a
 React slot.
@@ -19,6 +20,7 @@ React slot.
 | Aspect | Decision |
 | --- | --- |
 | Route | `kind: 'exact'`, `path: '/canvas/setup'`, `auth: 'required'` — the DSH session gates it. |
+| Opening it | The tool hands the URL to the platform launcher (`cmd /c start`, `open`, `xdg-open`), but only when the advertised URL is loopback; otherwise it returns the link without launching anything. |
 | Rendering | Server-rendered HTML with an inline stylesheet using `prefers-color-scheme`; no JavaScript, no external resources, no `text/html` from user input. |
 | Token handling | Never written into the HTML and never echoed back; the input is `type=password` with an empty value. |
 | Cross-site posts | Rejected by `Sec-Fetch-Site` and `Origin`, matching the advertised URL or the `Host` header. A request without `Origin` (a non-browser client) is allowed. |
@@ -47,7 +49,7 @@ Plus one non-academic tool:
 
 | Tool | Purpose |
 | --- | --- |
-| `canvas_login` | Store the personal access token (through `ctx.credentials`) and report the authenticated identity. Also used to re-authenticate after a 401. |
+| `canvas_setup` | Open the setup page in this machine's browser, where the site address and token are entered, verified and saved. Given a `token` argument it stores and verifies one directly, for a profile with no browser. |
 
 ### `canvas_upcoming_assignments` contract
 
@@ -99,7 +101,8 @@ API), `include_submission` (default false), `limit`.
 The token is a secret, so it never lives in `cordis.patch.yml`. Resolution
 order, first hit wins:
 
-1. `ctx.credentials` record `dsh-canvas-lms/token` — written by `canvas_login`,
+1. `ctx.credentials` record `dsh-canvas-lms/token` — written by `canvas_setup`
+   (or the setup page),
    which keeps it out of configuration and out of the profile patch file.
 2. Environment variable named by `tokenEnv`.
 3. `apiToken` config field — supported for parity, documented as the least
@@ -120,7 +123,7 @@ One small client (`src/canvas-client.ts`) shared by all tools:
 - Timeout through `AbortSignal.timeout`, chained to the tool's `exec.signal`.
 - Retries a 429/403-throttle once with the `Retry-After` (or 2 s) delay, then
   reports a structured throttle error.
-- Maps failures to distinct, actionable messages: `401` → run `canvas_login`;
+- Maps failures to distinct, actionable messages: `401` → run `canvas_setup`;
   `404` → bad course/assignment id; throttle → wait and retry; network → check
   `baseUrl`.
 
@@ -163,8 +166,8 @@ it is unit-tested without a network.
    → `src/index.ts`.
 3. Tests: mock server first, then formatting, then tools.
 4. `npm run build`, `npm test`, `npm run typecheck`.
-5. Install with `plugin_manager` and verify in a new session: `canvas_courses`
-   after `canvas_login`.
+5. Install with `plugin_manager` and verify in a new session: `canvas_setup`
+   opens the page, then `canvas_courses` reads data.
 6. Display resources, then the UX/verification pass.
 
 ## Open questions

@@ -361,7 +361,7 @@ export class CanvasClient {
     if (status === 401) {
       return new CanvasApiError('canvas-unauthorized', `Canvas rejected the access token (HTTP 401).${suffix}`, {
         status,
-        hint: 'Run the canvas_login tool with a fresh personal access token, or update the configured token.',
+        hint: 'Open the canvas_setup page to store a fresh personal access token, or update the configured token.',
       })
     }
     if (status === 403) {
