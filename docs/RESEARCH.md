@@ -162,6 +162,7 @@ and change the implementation:
 | `enrollments` is empty even for student enrollments. | Do not surface an enrolment role that the payload does not carry. |
 | A bad token returns `401` with `{"errors":[{"message":"Invalid access token."}]}` and `WWW-Authenticate: Bearer realm="canvas-lms"`. A bad course id returns `404` with `{"errors":[{"message":"The specified resource does not exist."}]}`. | Error bodies carry the actionable reason; surface it verbatim. |
 | The documented `429` is the throttling status; this deployment did not throttle during probing. | Retry once on `429`, and on `403` only when the body says rate limit. |
+| The **same assignment can carry two different submission records** depending on the endpoint. Observed on course 93216 / assignment 421178: `GET /courses/:id/assignments?bucket=upcoming&include[]=submission` returned submission id `…540` in state `submitted` (submitted 2026-12-07), while `GET /courses/:id/assignments/:aid?include[]=submission` returned submission id `…601` in state `unsubmitted`, and the planner reported it as not submitted. | Two of three sources agreed, so the list endpoint appears stale for this assignment. Report each endpoint's own state faithfully rather than reconciling, and treat the single-assignment endpoint as authoritative for submission state. |
 
 ### Resulting corrections to sections 2 and 3
 

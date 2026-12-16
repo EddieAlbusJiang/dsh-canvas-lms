@@ -511,7 +511,9 @@ export function registerCanvasTools(
         },
         include_submission: {
           type: 'boolean',
-          description: "Attach the caller's submission (state, score, grade). Default true.",
+          description:
+            "Attach the caller's submission (state, score, grade). Default true. Canvas can report a stale state here; " +
+            'confirm a specific assignment with canvas_assignment_detail.',
         },
         limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Maximum items to return. Default 50.' },
       },
