@@ -17,16 +17,19 @@ in-process cache.
 | `canvas_course_assignments` | One course's assignments by bucket, with submission state | `GET /api/v1/courses/:id/assignments` |
 | `canvas_assignment_detail` | One assignment's description, due/lock times, points, submission and grade | `GET /api/v1/courses/:id/assignments/:aid` |
 | `canvas_login` | Store and verify the personal access token | `GET /api/v1/users/self` |
+| `canvas_setup` | Return the local URL of the browser setup page | — |
 
 ## Setup
 
 1. Install this directory as a DSH bundle (**Plugins** > **Add plugin**).
-2. Set `baseUrl` in the `dsh-canvas-lms` row to your Canvas site, for example
-   `https://oc.sjtu.edu.cn`. The bundle's own patch already carries a working
-   example.
-3. Create a personal access token in Canvas under *Account* > *Settings* >
-   *New Access Token*, then ask the agent to run `canvas_login` with it — or
-   export `CANVAS_API_TOKEN` before starting DSH.
+2. Ask the agent to run `canvas_setup`. It answers with a local URL such as
+   `http://127.0.0.1:3080/canvas/setup`; open it, enter the Canvas site address
+   (for example `https://oc.sjtu.edu.cn`) and a personal access token
+   (*Account* > *Settings* > *New Access Token*), then press **保存并验证**.
+   The page proves both against Canvas before saving: the token goes to the DSH
+   credential store, and the site address is written into the plugin config.
+3. Without a browser, run `canvas_login` with the token instead, or export
+   `CANVAS_API_TOKEN` before starting DSH.
 
 The token goes into the DSH credential store, never into `cordis.patch.yml`. If
 the profile has no credential store, set the environment variable named by

@@ -3,9 +3,28 @@
 ## Shape of the deliverable
 
 A DSH **Host-only bundle** (`dsh-canvas-lms`): TypeScript source compiled by
-esbuild into a single ESM file, installed as a local directory bundle. No
-Client/Web half in v1 — the requested capability is "let the agent see recent
-assignments", which is a tool problem, not a UI problem.
+esbuild into a single ESM file, installed as a local directory bundle. There is
+no Client half: the requested capability is "let the agent see recent
+assignments", which is a tool problem, not a UI problem. The one page it serves —
+`/canvas/setup` — is rendered by the Host as a plain document, because it must
+work before the plugin is configured, when no Client bundle can know anything.
+
+## Setup page
+
+`GET /canvas/setup` returns a form for the site address and the access token;
+`POST` to the same path verifies the pair against Canvas and then persists it.
+It follows the pattern of the WeChat bridge's `/weixin/login` page rather than a
+React slot.
+
+| Aspect | Decision |
+| --- | --- |
+| Route | `kind: 'exact'`, `path: '/canvas/setup'`, `auth: 'required'` — the DSH session gates it. |
+| Rendering | Server-rendered HTML with an inline stylesheet using `prefers-color-scheme`; no JavaScript, no external resources, no `text/html` from user input. |
+| Token handling | Never written into the HTML and never echoed back; the input is `type=password` with an empty value. |
+| Cross-site posts | Rejected by `Sec-Fetch-Site` and `Origin`, matching the advertised URL or the `Host` header. A request without `Origin` (a non-browser client) is allowed. |
+| Order of effects | Canvas verification first, so a typo cannot overwrite a working configuration; the token is stored second, the site address third. |
+| Persistence | Token → credential record `dsh-canvas-lms/token` (no restart). Site address → `configEditor.edit` on the row, which restarts the plugin once. |
+| Missing services | No `webServer` → the `canvas_setup` tool says the page is unavailable. No `configEditor` → the page saves the token and tells the user to edit `baseUrl` in the patch. |
 
 The package follows the conventions already used by `dsh-wechat-moss` in this
 workspace: `src/*.ts` + `build.mjs` + `node:test` suites over a compiled copy,
