@@ -170,6 +170,32 @@ test('include_submitted keeps finished work in the list', async () => {
   assert.match(result.summary, /作业 E/)
 })
 
+test('something due earlier today is overdue, not upcoming', async () => {
+  const now = Date.now()
+  const harness = await harnessFor(() => ({
+    body: [
+      {
+        context_type: 'Course',
+        course_id: 107,
+        context_name: '理论力学',
+        plannable_type: 'assignment',
+        plannable_id: 7,
+        plannable_date: new Date(now - HOUR).toISOString(),
+        html_url: '/courses/107/assignments/7',
+        plannable: { id: 7, title: '早课作业', due_at: new Date(now - HOUR).toISOString(), points_possible: 2 },
+        submissions: { submitted: false, graded: false, excused: false, late: false, missing: false },
+        planner_override: null,
+      },
+    ],
+  }))
+  const result = await harness.call('canvas_upcoming_assignments')
+  const counts = result.counts as Record<string, number>
+  assert.equal(counts.upcoming, 0)
+  assert.equal(counts.overdue, 1)
+  assert.match(result.summary, /Overdue and still open \(1\)/)
+  assert.doesNotMatch(result.summary, /Upcoming \(\d\)/)
+})
+
 test('the type filter defaults to assignments and can be widened', async () => {
   const items = plannerFixture(Date.now())
   const harness = await harnessFor(() => ({ body: items }))

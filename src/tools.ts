@@ -25,6 +25,7 @@ import {
   firstText,
   formatLocal,
   formatLocalDate,
+  parseTimestamp,
   stripHtml,
 } from './format.js'
 import type { CanvasService } from './service.js'
@@ -204,7 +205,10 @@ function toUpcomingRow(item: CanvasPlannerItem, config: ResolvedCanvasConfig, no
   const name = firstText(plannable.title, plannable.name)
   if (name === undefined) return undefined
   const due = dueSummary(firstText(plannable.due_at, item.plannable_date), nowMs, config.timeZone)
-  const past = due !== undefined && due.dayDelta < 0
+  // "Past" is decided on the instant, not the calendar day: something due at
+  // 10:00 today is already overdue at 15:00 today even though the day matches.
+  const dueMs = due === undefined ? undefined : parseTimestamp(due.iso)
+  const past = dueMs !== undefined && dueMs < nowMs
   const complete = plannerItemComplete(item)
   return {
     courseId: finiteNumber(item.course_id),

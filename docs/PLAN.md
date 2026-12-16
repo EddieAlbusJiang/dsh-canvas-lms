@@ -171,6 +171,8 @@ defaults that apply if nothing is overridden.
 - Rows are grouped as *upcoming*, *overdue and still open*, and *past due and
   already done*. The first draft put every non-overdue row under "upcoming",
   which read wrongly once `include_submitted` was on.
+- "Past" is decided on the due instant, not the calendar day, so an assignment
+  due at 10:00 today is already overdue at 15:00 today.
 - `include_submitted` means "include finished work of any kind", including items
   the user marked complete in the planner.
 - Every note states what was withheld ("Left out 5 items already submitted…",
@@ -178,12 +180,22 @@ defaults that apply if nothing is overridden.
 
 ## Verification status
 
-- 39 automated tests pass (`node --test`): pagination, throttling retry,
+- 40 automated tests pass (`node --test`): pagination, throttling retry,
   timeout, error classification, cache, serialisation, time-zone/date phrasing,
   HTML shaping, and all five tools against a mock Canvas server.
 - The built bundle was driven end to end against the live site: login, course
   list, upcoming assignments, assignment detail, and per-course assignments all
   returned correct, current data.
+- Installed into the `web` profile (`application: applied`), the five tools
+  appeared in the running agent's tool registry, and all five answered correctly
+  in-session after a `set_plugin` reload.
 - Not verified by automation: the rendered icon and detail image inside Plugin
   Manager, which need a human look in the running Web UI.
 
+## Known limitation
+
+The bundle declares no schemastery `Config` export, matching the house style of
+`dsh-wechat-moss`; configuration is validated in `resolveConfig`. Consequently
+`Config.listConfigs` reports the row's schema status as `absent`, and Plugin
+Manager offers no generated form for these fields. Change `baseUrl`, `timeZone`
+and the rest in the profile patch instead.
