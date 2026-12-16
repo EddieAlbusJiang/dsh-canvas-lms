@@ -158,7 +158,7 @@ and change the implementation:
 | `submissions` on a planner item is richer than documented: `submitted`, `excused`, `graded`, `posted_at`, `late`, `missing`, `needs_grading`, `has_feedback`, `redo_request`. | Read `submitted`/`graded` directly. |
 | `filter=incomplete_items` **does not** remove submitted assignments. | Completion must be decided client-side. |
 | `filter` also removes the `X-Total-Items` header. | Do not depend on `X-Total-Items`. |
-| `GET /courses` can return a course with only `{ "id": 91004, "access_restricted_by_date": true }` — no `name`, no `course_code`. | Drop unusable course rows instead of rendering blanks. |
+| `GET /courses` can return a course with only `{ "id": 12345, "access_restricted_by_date": true }` — no `name`, no `course_code`. | Drop unusable course rows instead of rendering blanks. |
 | `enrollments` is empty even for student enrollments. | Do not surface an enrolment role that the payload does not carry. |
 | A bad token returns `401` with `{"errors":[{"message":"Invalid access token."}]}` and `WWW-Authenticate: Bearer realm="canvas-lms"`. A bad course id returns `404` with `{"errors":[{"message":"The specified resource does not exist."}]}`. | Error bodies carry the actionable reason; surface it verbatim. |
 | The documented `429` is the throttling status; this deployment did not throttle during probing. | Retry once on `429`, and on `403` only when the body says rate limit. |
