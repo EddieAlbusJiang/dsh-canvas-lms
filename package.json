@@ -1,0 +1,43 @@
+{
+  "name": "dsh-canvas-lms",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Let a DeepSeek Harness agent read recent Canvas LMS course assignments.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0",
+    "dsh": "^0.3.0-rc.2"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "dist",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test --test-isolation=none .test-dist/tests/",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}
+

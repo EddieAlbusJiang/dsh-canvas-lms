@@ -1,0 +1,13 @@
+# The DSH profile layer inserted by this bundle. `baseUrl` must point at your
+# Canvas site. The API token is never written here: run the `canvas_login` tool
+# (or export CANVAS_API_TOKEN) instead.
+- insert:
+    - id: dsh-canvas-lms
+      name: 'dsh-canvas-lms'
+      config:
+        baseUrl: ''
+        tokenEnv: CANVAS_API_TOKEN
+        cacheTtlSeconds: 120
+        maxPages: 5
+        requestTimeoutMs: 20000
+
