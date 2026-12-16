@@ -1,9 +1,7 @@
 node_modules/
 dist/
 .test-dist/
+.npm-cache/
 .scratch/
 *.log
 .DS_Store
-.npm-cache/
-node_modules/
-
