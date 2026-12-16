@@ -179,17 +179,6 @@ test('an unchanged site address reports that nothing moved', async () => {
   assert.match(outcome.messages.join('\n'), /未改动/)
 })
 
-test('a site identical to the plugin default is reported as not persisted', async () => {
-  const d = deps({
-    async saveBaseUrl() {
-      return { status: 'inherited', detail: '站点地址与插件自带的默认值相同，因此没有在你的补丁层新增条目。' }
-    },
-  })
-  const outcome = await runSetup(d, { baseUrl: 'https://oc.sjtu.edu.cn', token: 'abcdefghij' })
-  assert.equal(outcome.ok, true)
-  assert.match(outcome.messages.join('\n'), /没有在你的补丁层新增条目/)
-})
-
 test('a profile without a credential store still saves the site and says so', async () => {
   const d = deps({ async saveToken() { return false } })
   const outcome = await runSetup(d, { baseUrl: 'https://oc.sjtu.edu.cn', token: 'abcdefghij' })

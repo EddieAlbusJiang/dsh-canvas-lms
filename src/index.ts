@@ -192,18 +192,11 @@ export function apply(ctx: PluginContext, rawConfig: unknown): void {
       }
     }
     await editor.edit(entry, (current) => ({ ...current, baseUrl }))
-    // The editor drops an override that repeats the inherited value, so confirm
-    // what actually landed instead of promising a write that did not happen.
+    // The editor drops an override that repeats the inherited value; report that
+    // as "unchanged" rather than promising a write that did not happen.
     const rows = editor.configuration?.()
     const row = rows?.find((candidate) => candidate.entry === entry)
-    if (row !== undefined && row.override?.baseUrl !== baseUrl) {
-      return {
-        status: 'inherited',
-        detail:
-          '站点地址与插件自带的默认值相同，因此没有在你的补丁层新增条目；当前生效值来自插件默认配置。' +
-          '要让它显式出现在 cordis.patch.yml，改成一个不同的地址保存即可。',
-      }
-    }
+    if (row !== undefined && row.override?.baseUrl !== baseUrl) return { status: 'unchanged' }
     return { status: 'saved' }
   }
 

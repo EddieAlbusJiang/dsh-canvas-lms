@@ -21,7 +21,6 @@ export interface SetupFormValues {
 export type SaveBaseUrlOutcome =
   | { status: 'saved' }
   | { status: 'unchanged' }
-  | { status: 'inherited'; detail: string }
   | { status: 'unavailable'; detail: string }
 
 /** Everything the submission needs from the Host, injected for testability. */
@@ -152,7 +151,6 @@ export async function runSetup(deps: SetupDeps, values: SetupFormValues): Promis
   }
   if (saved.status === 'saved') messages.push('站点地址已写入插件配置。')
   else if (saved.status === 'unchanged') messages.push('站点地址与当前配置一致，未改动。')
-  else if (saved.status === 'inherited') messages.push(saved.detail)
   else messages.push(saved.detail)
 
   return {
