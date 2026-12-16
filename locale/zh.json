@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Canvas 课程作业",
+    "description": "让 agent 读取 Canvas LMS 站点上近期与即将到期的课程作业：截止时间、提交状态、分值与作业说明。先在插件配置里把 baseUrl 设为 Canvas 站点地址，再用 canvas_login 工具提交一次个人访问令牌（Canvas：账户 > 设置 > 新建访问令牌）；令牌保存在 DSH 凭据库，不写入配置文件。插件只读取该站点的 Canvas REST API，不会向 Canvas 写入任何内容；关掉插件后 agent 只是没有这些 Canvas 工具。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

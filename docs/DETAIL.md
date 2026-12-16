@@ -1,0 +1,1 @@
+![A Canvas assignment list with due-date badges beside a calendar](preview.svg)

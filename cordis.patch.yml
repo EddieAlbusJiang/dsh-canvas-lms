@@ -5,9 +5,11 @@
     - id: dsh-canvas-lms
       name: 'dsh-canvas-lms'
       config:
-        baseUrl: ''
+        baseUrl: 'https://oc.sjtu.edu.cn'
         tokenEnv: CANVAS_API_TOKEN
+        timeZone: Asia/Shanghai
         cacheTtlSeconds: 120
         maxPages: 5
         requestTimeoutMs: 20000
-
+        overdueDays: 7
+        windowDays: 14

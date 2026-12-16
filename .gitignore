@@ -1,6 +1,6 @@
 node_modules/
 dist/
 .test-dist/
+.scratch/
 *.log
 .DS_Store
-

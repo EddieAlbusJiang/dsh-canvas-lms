@@ -153,3 +153,37 @@ it is unit-tested without a network.
 Recorded in the conversation rather than here; the plan above states the
 defaults that apply if nothing is overridden.
 
+## Decisions taken (approved by the user)
+
+- **Authentication:** personal access token only. OAuth2 is out of scope because
+  it needs an administrator-issued developer key.
+- **Surface:** Host tools only, no Web panel.
+- **Scope:** assignments only. `canvas_upcoming_assignments` therefore defaults to
+  `types: ["assignment"]`; quizzes, discussions and sub-assignments remain
+  reachable through the optional `types` parameter rather than being silently
+  forced into every answer.
+- **Time zone:** `Asia/Shanghai`, configured explicitly because `GET
+  /users/self` does not return one.
+- **Site:** `https://oc.sjtu.edu.cn`, pre-filled in `cordis.patch.yml`.
+
+## Delivered behaviour that differs from the first draft
+
+- Rows are grouped as *upcoming*, *overdue and still open*, and *past due and
+  already done*. The first draft put every non-overdue row under "upcoming",
+  which read wrongly once `include_submitted` was on.
+- `include_submitted` means "include finished work of any kind", including items
+  the user marked complete in the planner.
+- Every note states what was withheld ("Left out 5 items already submitted…",
+  "Showing the first 5 of 12 items") instead of silently trimming.
+
+## Verification status
+
+- 39 automated tests pass (`node --test`): pagination, throttling retry,
+  timeout, error classification, cache, serialisation, time-zone/date phrasing,
+  HTML shaping, and all five tools against a mock Canvas server.
+- The built bundle was driven end to end against the live site: login, course
+  list, upcoming assignments, assignment detail, and per-course assignments all
+  returned correct, current data.
+- Not verified by automation: the rendered icon and detail image inside Plugin
+  Manager, which need a human look in the running Web UI.
+

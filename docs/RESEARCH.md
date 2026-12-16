@@ -141,3 +141,32 @@ only the status line.
    the advertised wait.
 4. Treat a personal access token as the only realistic credential and keep it
    out of configuration.
+
+## 6. Live probe results (`https://oc.sjtu.edu.cn`, 2026-12)
+
+Verified against the real site. Several behaviours are not in the documentation
+and change the implementation:
+
+| Observation | Consequence |
+| --- | --- |
+| `per_page=100` is silently clamped to `50`; the `Link` header reports `per_page=50`. | Never derive the page size from the request; always follow `Link`. |
+| `X-Request-Cost` ≈ 0.1–0.3 and `X-Rate-Limit-Remaining: 600` are returned. | The budget is large for sequential calls; no fan-out is needed. |
+| `GET /users/self` has **no** `time_zone` field (only `id`, `name`, `locale`). | The time zone must come from configuration, not from the API. |
+| Planner `plannable` for an assignment is a **stripped** object: `id`, `title`, `created_at`, `updated_at`, `points_possible`, `due_at` (plus `assignment_id` for quizzes). No `description`, no `submission_types`. | A second call to `GET /courses/:id/assignments/:aid` is required for detail. |
+| Planner items carry undocumented `context_name` (the course name), `plannable_date`, `context_image`, `new_activity`. | The course name is available without the course list. |
+| Planner `html_url` is **relative** (`/courses/1/assignments/2`); the assignment endpoint returns an **absolute** `html_url`. | URL normalisation must handle both. |
+| `submissions` on a planner item is richer than documented: `submitted`, `excused`, `graded`, `posted_at`, `late`, `missing`, `needs_grading`, `has_feedback`, `redo_request`. | Read `submitted`/`graded` directly. |
+| `filter=incomplete_items` **does not** remove submitted assignments. | Completion must be decided client-side. |
+| `filter` also removes the `X-Total-Items` header. | Do not depend on `X-Total-Items`. |
+| `GET /courses` can return a course with only `{ "id": 91004, "access_restricted_by_date": true }` — no `name`, no `course_code`. | Drop unusable course rows instead of rendering blanks. |
+| `enrollments` is empty even for student enrollments. | Do not surface an enrolment role that the payload does not carry. |
+| A bad token returns `401` with `{"errors":[{"message":"Invalid access token."}]}` and `WWW-Authenticate: Bearer realm="canvas-lms"`. A bad course id returns `404` with `{"errors":[{"message":"The specified resource does not exist."}]}`. | Error bodies carry the actionable reason; surface it verbatim. |
+| The documented `429` is the throttling status; this deployment did not throttle during probing. | Retry once on `429`, and on `403` only when the body says rate limit. |
+
+### Resulting corrections to sections 2 and 3
+
+- The planner feed is still the right primary source, but its assignment payload
+  is an index, not the assignment itself.
+- "Recent assignments" means: window `[now - overdueDays, now + days]`, keep
+  `plannable_type` in the requested set, then drop items that are submitted,
+  graded, excused, or marked complete in the planner override.

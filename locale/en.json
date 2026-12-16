@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Canvas assignments",
+    "description": "Lets the agent read recent and upcoming assignments from a Canvas LMS course site: due date, submission state, points, and the assignment description. Set baseUrl to the Canvas site in the plugin configuration, then run the canvas_login tool once with a personal access token (Canvas: Account > Settings > New Access Token); the token is stored in the DSH credential store, not in the configuration file. The plugin reads the site's Canvas REST API and never writes to Canvas; with the plugin turned off the agent simply has no Canvas tools.",
+    "detail": "docs/DETAIL.md"
+  }
+}

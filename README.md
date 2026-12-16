@@ -1,41 +1,78 @@
 # dsh-canvas-lms
 
 A DeepSeek Harness (DSH) bundle that lets an agent read **recent course
-assignments** from Canvas LMS, so the agent can answer questions like "what is
-due this week", "what did I miss", or "what does assignment 3 ask for".
+assignments** from Canvas LMS, so it can answer "what is due this week", "what
+did I miss", or "what does this assignment actually ask for".
 
-The plugin talks to the official Canvas REST API with a personal access token
-and registers Host tools the agent can call. It stores no course data beyond a
-short-lived in-process cache.
+It talks to the site's official Canvas REST API with a personal access token and
+registers five Host tools. No course data is stored anywhere except a short-lived
+in-process cache.
 
-## Status
+## Tools
 
-Research and design are complete (`docs/RESEARCH.md`, `docs/PLAN.md`).
-Implementation follows the approved plan.
+| Tool | What it answers | Canvas call |
+| --- | --- | --- |
+| `canvas_upcoming_assignments` | What is due soon, across every course, including what was missed | `GET /api/v1/planner/items` |
+| `canvas_courses` | Which courses exist, with the ids the other tools take | `GET /api/v1/courses` |
+| `canvas_course_assignments` | One course's assignments by bucket, with submission state | `GET /api/v1/courses/:id/assignments` |
+| `canvas_assignment_detail` | One assignment's description, due/lock times, points, submission and grade | `GET /api/v1/courses/:id/assignments/:aid` |
+| `canvas_login` | Store and verify the personal access token | `GET /api/v1/users/self` |
 
-## Documentation
+## Setup
 
-- `docs/RESEARCH.md` — what the Canvas API actually provides, and the
-  constraints that shape the design.
-- `docs/PLAN.md` — the implementation plan: tools, configuration, auth,
-  error handling, and test strategy.
-- `docs/DETAIL.md` / `docs/DETAIL.zh.md` — the plugin detail page documents.
+1. Install this directory as a DSH bundle (**Plugins** > **Add plugin**).
+2. Set `baseUrl` in the `dsh-canvas-lms` row to your Canvas site, for example
+   `https://oc.sjtu.edu.cn`. The bundle's own patch already carries a working
+   example.
+3. Create a personal access token in Canvas under *Account* > *Settings* >
+   *New Access Token*, then ask the agent to run `canvas_login` with it — or
+   export `CANVAS_API_TOKEN` before starting DSH.
+
+The token goes into the DSH credential store, never into `cordis.patch.yml`. If
+the profile has no credential store, set the environment variable named by
+`tokenEnv` instead.
+
+## Configuration
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `baseUrl` | — | Canvas site root. A trailing `/api/v1` is ignored. |
+| `tokenEnv` | `CANVAS_API_TOKEN` | Environment variable to fall back to. |
+| `apiToken` | — | Plaintext fallback; least preferred, it lands in the patch file. |
+| `timeZone` | host zone | IANA zone used to decide "today" and to print due dates. Canvas does not return an account zone, so this must be explicit. |
+| `windowDays` | `14` | Default look-ahead window. |
+| `overdueDays` | `7` | Default look-back window for missed work. |
+| `cacheTtlSeconds` | `120` | Aggregate cache lifetime; `0` disables it. |
+| `maxPages` | `5` | Page cap per listing call; truncation is reported. |
+| `requestTimeoutMs` | `20000` | Per-request budget. |
+
+## Behaviour worth knowing
+
+- Canvas clamps `per_page`, so page boundaries come from the `Link` header, never
+  from an assumed page size.
+- Requests are serialised: the documentation states that a client issuing one
+  request at a time is effectively never throttled. A `429` is retried once after
+  the advertised delay.
+- The planner's `filter=incomplete_items` does **not** remove submitted work, so
+  completion is decided client-side from `submissions` and `planner_override`.
+- The planner returns a *stripped* assignment object with no description, which is
+  why `canvas_assignment_detail` exists.
 
 ## Development
 
 ```bash
-npm install
-npm run build        # bundle src/ -> dist/ with esbuild
+npm install --ignore-scripts   # if a sandbox blocks esbuild's postinstall
+npm run build                  # bundle src/ -> dist/ with esbuild
 npm run typecheck
-npm test             # node:test against a local mock Canvas server
+npm test                       # node:test against a local mock Canvas server
+CANVAS_BASE=... CANVAS_TOKEN=... npm run smoke   # live end-to-end check
 ```
 
-Install the resulting directory as a DSH bundle (`Plugins` > `Add plugin`),
-point `baseUrl` at the Canvas site, then run `canvas_login` (or export
-`CANVAS_API_TOKEN`) once.
+`docs/RESEARCH.md` records what the Canvas API actually does (including the
+places where the live site disagrees with the documentation);
+`docs/PLAN.md` records the design.
 
 ## Licence
 
 MIT. Canvas and Instructure are trademarks of their respective owners; this
 plugin is an independent client of the public Canvas API.
-

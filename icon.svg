@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Canvas assignments">
+  <rect x="6.5" y="4.5" width="23" height="27" rx="3.5" fill="#247bbf"/>
+  <rect x="10" y="9.5" width="12" height="2.4" rx="1.2" fill="#ffffff" opacity="0.95"/>
+  <rect x="10" y="14" width="16" height="2.4" rx="1.2" fill="#ffffff" opacity="0.7"/>
+  <rect x="10" y="18.5" width="9" height="2.4" rx="1.2" fill="#ffffff" opacity="0.7"/>
+  <circle cx="26" cy="26.5" r="6" fill="#f5a623" stroke="#ffffff" stroke-width="1.6"/>
+  <path d="M23.4 26.5l1.9 1.9 3.4-3.6" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
