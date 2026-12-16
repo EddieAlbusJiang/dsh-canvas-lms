@@ -118,7 +118,7 @@ test('validateToken rejects empty, short, and non-ASCII tokens', () => {
   assert.match(validateToken('') ?? '', /请填写/)
   assert.match(validateToken('short') ?? '', /太短/)
   assert.match(validateToken('has space') ?? '', /ASCII/)
-  assert.equal(validateToken('xE1rEucopHXXftTZXItL8iI'), undefined)
+  assert.equal(validateToken('sample-token-abcdefghij'), undefined)
 })
 
 test('originAllowed accepts a same-origin form post', () => {
