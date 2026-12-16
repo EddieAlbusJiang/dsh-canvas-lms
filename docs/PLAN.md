@@ -23,7 +23,7 @@ React slot.
 | Opening it | The tool hands the URL to the platform launcher (`cmd /c start`, `open`, `xdg-open`), but only when the advertised URL is loopback; otherwise it returns the link without launching anything. |
 | Rendering | Server-rendered HTML with an inline stylesheet using `prefers-color-scheme`; no JavaScript, no external resources, no `text/html` from user input. |
 | Token handling | Never written into the HTML and never echoed back; the input is `type=password` with an empty value. |
-| Cross-site posts | Rejected by `Sec-Fetch-Site` and `Origin`, matching the advertised URL or the `Host` header. A request without `Origin` (a non-browser client) is allowed. |
+| Cross-site posts | Rejected by `Sec-Fetch-Site` and `Origin`, matching the advertised URL or the `Host` header. A request without `Origin` (a non-browser client) is allowed. The page must send `Referrer-Policy: same-origin`, never `no-referrer`: under `no-referrer` Chromium serialises a same-origin form POST's `Origin` as `null`, which the Host's admission layer refuses with 403 before the route runs. |
 | Order of effects | Canvas verification first, so a typo cannot overwrite a working configuration; the token is stored second, the site address third. |
 | Persistence | Token → credential record `dsh-canvas-lms/token` (no restart). Site address → `configEditor.edit` on the row, which restarts the plugin once. |
 | Missing services | No `webServer` → the `canvas_setup` tool says the page is unavailable. No `configEditor` → the page saves the token and tells the user to edit `baseUrl` in the patch. |

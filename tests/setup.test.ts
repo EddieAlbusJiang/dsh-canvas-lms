@@ -30,10 +30,22 @@ test('escapeHtml neutralises every HTML metacharacter', () => {
 test('the setup form escapes a hostile site address', () => {
   const hostile = '"><script>alert(1)</script>'
   const html = renderSetupPage({ baseUrl: hostile, tokenSource: '未配置', timeZone: 'Asia/Shanghai' })
-  assert.doesNotMatch(html, /<script>/)
+  // The page ships one static script of its own; the injected one must not survive.
+  assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/)
   assert.match(html, /&quot;&gt;&lt;script&gt;/)
   assert.match(html, /action="\/canvas\/setup"/)
   assert.match(html, /name="token" type="password" value=""/)
+})
+
+test('the setup pages keep a real Origin for their own form posts', () => {
+  // no-referrer makes Chromium send `Origin: null` on a same-origin form POST,
+  // which the Host's admission layer refuses.
+  const form = renderSetupPage({ baseUrl: '', tokenSource: '未配置', timeZone: 'UTC' })
+  const result = renderSetupResultPage({ ok: false, title: 'x', messages: [] })
+  for (const html of [form, result]) {
+    assert.doesNotMatch(html, /no-referrer/)
+    assert.match(html, /<meta name="referrer" content="same-origin">/)
+  }
 })
 
 test('the setup form shows the current configuration and never a token', () => {
@@ -165,6 +177,17 @@ test('an unchanged site address reports that nothing moved', async () => {
   const outcome = await runSetup(d, { baseUrl: 'https://oc.sjtu.edu.cn', token: 'abcdefghij' })
   assert.equal(outcome.ok, true)
   assert.match(outcome.messages.join('\n'), /未改动/)
+})
+
+test('a site identical to the plugin default is reported as not persisted', async () => {
+  const d = deps({
+    async saveBaseUrl() {
+      return { status: 'inherited', detail: '站点地址与插件自带的默认值相同，因此没有在你的补丁层新增条目。' }
+    },
+  })
+  const outcome = await runSetup(d, { baseUrl: 'https://oc.sjtu.edu.cn', token: 'abcdefghij' })
+  assert.equal(outcome.ok, true)
+  assert.match(outcome.messages.join('\n'), /没有在你的补丁层新增条目/)
 })
 
 test('a profile without a credential store still saves the site and says so', async () => {

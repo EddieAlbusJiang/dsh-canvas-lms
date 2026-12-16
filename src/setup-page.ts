@@ -51,7 +51,7 @@ function page(title: string, body: string): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="same-origin">
 <title>${escapeHtml(title)}</title>
 <style>${STYLE}</style>
 </head>
@@ -81,6 +81,8 @@ export interface SetupPageState {
 export function renderSetupPage(state: SetupPageState): string {
   const error = state.error === undefined ? '' : `<p class="fail">${escapeHtml(state.error)}</p>`
   const body = `<h1>Canvas LMS 配置</h1>
+<p class="fail" id="framed-note" hidden>本页正被嵌在框架里打开，此时浏览器会把提交标记为不可信来源，DSH 会拒绝保存。
+请点下面的「在新标签页打开」后重试。</p>
 <p class="muted">填写站点地址与个人访问令牌。保存时会先向 Canvas 验证，通过后才写入设置。</p>
 ${error}
 <form method="post" action="/canvas/setup">
@@ -97,7 +99,14 @@ ${error}
   <li>令牌来源：${escapeHtml(state.tokenSource)}</li>
   <li>时区：${escapeHtml(state.timeZone)}（如需修改请编辑插件配置）</li>
 </ul>
-<p class="muted"><a href="/">返回 DSH</a></p>`
+<p class="muted"><a href="/canvas/setup" target="_blank" rel="noopener noreferrer">在新标签页打开</a> · <a href="/">返回 DSH</a></p>
+<script>
+(function () {
+  if (window.top === window) return
+  var note = document.getElementById('framed-note')
+  if (note) note.hidden = false
+})()
+</script>`
   return page('Canvas LMS 配置', body)
 }
 

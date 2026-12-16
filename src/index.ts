@@ -41,6 +41,7 @@ interface ConfigEditor {
     entry: unknown,
     change: (current: Record<string, unknown>) => Record<string, unknown>,
   ): Promise<unknown>
+  configuration?(): Array<{ entry: unknown; override: Record<string, unknown> }>
 }
 
 /** Structural view of the Host context; Cordis types are erased at build time. */
@@ -191,6 +192,18 @@ export function apply(ctx: PluginContext, rawConfig: unknown): void {
       }
     }
     await editor.edit(entry, (current) => ({ ...current, baseUrl }))
+    // The editor drops an override that repeats the inherited value, so confirm
+    // what actually landed instead of promising a write that did not happen.
+    const rows = editor.configuration?.()
+    const row = rows?.find((candidate) => candidate.entry === entry)
+    if (row !== undefined && row.override?.baseUrl !== baseUrl) {
+      return {
+        status: 'inherited',
+        detail:
+          '站点地址与插件自带的默认值相同，因此没有在你的补丁层新增条目；当前生效值来自插件默认配置。' +
+          '要让它显式出现在 cordis.patch.yml，改成一个不同的地址保存即可。',
+      }
+    }
     return { status: 'saved' }
   }
 
@@ -227,7 +240,9 @@ export function apply(ctx: PluginContext, rawConfig: unknown): void {
       const headers: Record<string, string> = {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
-        'Referrer-Policy': 'no-referrer',
+        // Must not be no-referrer: Chromium then serialises a same-origin form
+        // POST's Origin as "null", which DSH's admission layer rejects.
+        'Referrer-Policy': 'same-origin',
         'X-Frame-Options': 'DENY',
         'X-Content-Type-Options': 'nosniff',
       }
@@ -255,7 +270,14 @@ export function apply(ctx: PluginContext, rawConfig: unknown): void {
       }
 
       if (!originAllowed(request.headers ?? {}, advertised)) {
-        send(403, renderSetupNoticePage('请求被拒绝', '这个表单只能从 DSH 页面本身提交。'))
+        send(
+          403,
+          renderSetupNoticePage(
+            '请求被拒绝',
+            'DSH 的准入层拒绝了这次提交：浏览器没有报告可用的来源，通常是因为本页被嵌在框架里打开。' +
+              '请在本机浏览器的新标签页中直接打开本页后再保存。',
+          ),
+        )
         return
       }
       const contentType = String(request.headers?.['content-type'] ?? '')
