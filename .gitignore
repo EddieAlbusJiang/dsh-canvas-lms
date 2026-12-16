@@ -4,3 +4,6 @@ dist/
 .scratch/
 *.log
 .DS_Store
+.npm-cache/
+node_modules/
+
