@@ -1,53 +1,67 @@
 /**
  * Submission handling for the setup page, kept free of HTTP so it can be tested
- * without a server: parse the form, validate it, prove the token against Canvas,
- * then persist the token and the site address.
+ * without a server: parse the form, fill blanks from the current settings, prove
+ * the result against Canvas, then persist only what changed.
  *
- * The order matters. Nothing is saved until Canvas has accepted the token for
- * the submitted site, so a typo never overwrites a working configuration.
+ * Every field is optional by design — a blank field means "keep what is already
+ * configured" — so a user can change the time zone without retyping the token,
+ * or move to another site without touching either.
  */
 
-import { normalizeBaseUrl } from './config.js'
+import { isValidTimeZone, normalizeBaseUrl } from './config.js'
 import { describeFailure } from './errors.js'
 import type { SetupResultState } from './setup-page.js'
 
-/** Raw form values as submitted by the page. */
+/** Raw form values as submitted by the page; any of them may be blank. */
 export interface SetupFormValues {
   baseUrl: string
   token: string
+  timeZone: string
 }
 
-/** Persisting the site address can fail without failing the whole submission. */
-export type SaveBaseUrlOutcome =
+/** Persisting configuration can fail without failing the whole submission. */
+export type SaveConfigOutcome =
   | { status: 'saved' }
   | { status: 'unchanged' }
   | { status: 'unavailable'; detail: string }
 
 /** Everything the submission needs from the Host, injected for testability. */
 export interface SetupDeps {
+  /** Site currently in effect; empty when nothing is configured. */
+  currentBaseUrl: string
+  /** Time zone currently in effect. */
+  currentTimeZone: string
+  /** Reads the stored token, when one exists. */
+  readToken(): Promise<string | undefined>
   /** Reads the account behind a candidate site and token. */
   verify(baseUrl: string, token: string): Promise<{ identity: string }>
   /** Stores the token; resolves false when this profile has no credential store. */
   saveToken(token: string): Promise<boolean>
-  /** Writes the site address into the plugin configuration. */
-  saveBaseUrl(baseUrl: string): Promise<SaveBaseUrlOutcome>
+  /** Writes the site and time zone into the plugin configuration. */
+  saveConfig(change: { baseUrl: string; timeZone: string }): Promise<SaveConfigOutcome>
 }
 
 /** The outcome, ready to hand to the result page renderer. */
 export interface SetupOutcome extends SetupResultState {
-  /** The normalised site address the submission was about. */
+  /** The site the submission resolved to. */
   baseUrl: string
+  /** The time zone the submission resolved to. */
+  timeZone: string
 }
 
 /**
  * Parse an `application/x-www-form-urlencoded` body into form values.
  *
  * @param body - the raw request body.
- * @returns the two fields, defaulting to empty strings.
+ * @returns the fields, defaulting to empty strings.
  */
 export function parseSetupForm(body: string): SetupFormValues {
   const params = new URLSearchParams(body)
-  return { baseUrl: params.get('baseUrl') ?? '', token: params.get('token') ?? '' }
+  return {
+    baseUrl: params.get('baseUrl') ?? '',
+    token: params.get('token') ?? '',
+    timeZone: params.get('timeZone') ?? '',
+  }
 }
 
 /**
@@ -75,8 +89,8 @@ export interface OriginHeaders {
  *
  * Browsers always send `Origin` on a form POST, so a mismatching or missing
  * value is rejected; the header's absence marks a non-browser client, which is
- * allowed. `Sec-Fetch-Site` is checked first when present because it cannot be
- * forged by page script.
+ * allowed. `Sec-Fetch-Site` is checked first when present because page script
+ * cannot forge it.
  *
  * @param headers - the request headers.
  * @param advertised - the Web UI's advertised base URL, when known.
@@ -100,27 +114,55 @@ export function originAllowed(headers: OriginHeaders, advertised: string | undef
 }
 
 /**
- * Apply one setup submission.
+ * Apply one setup submission. Blank fields keep their current value; only the
+ * fields that actually change are written.
  *
  * @param deps - Host operations, injected.
  * @param values - the submitted form values.
  * @returns the outcome and the lines the result page shows.
  */
 export async function runSetup(deps: SetupDeps, values: SetupFormValues): Promise<SetupOutcome> {
-  const baseUrl = normalizeBaseUrl(values.baseUrl)
+  const typedBaseUrl = values.baseUrl.trim()
+  const baseUrl = typedBaseUrl === '' ? deps.currentBaseUrl : normalizeBaseUrl(typedBaseUrl)
   if (baseUrl === '') {
     return {
       ok: false,
       baseUrl: '',
+      timeZone: deps.currentTimeZone,
       title: '站点地址无法识别',
-      messages: ['请输入完整的 Canvas 地址，例如 https://oc.sjtu.edu.cn。'],
+      messages: ['请填写 Canvas 站点地址，例如 https://oc.sjtu.edu.cn。'],
     }
   }
 
-  const token = values.token.trim()
-  const problem = validateToken(token)
-  if (problem !== undefined) {
-    return { ok: false, baseUrl, title: '令牌无效', messages: [problem] }
+  const typedZone = values.timeZone.trim()
+  const timeZone = typedZone === '' ? deps.currentTimeZone : typedZone
+  if (!isValidTimeZone(timeZone)) {
+    return {
+      ok: false,
+      baseUrl,
+      timeZone: deps.currentTimeZone,
+      title: '时区无效',
+      messages: [`“${typedZone}” 不是合法的 IANA 时区名，例如 Asia/Shanghai。`],
+    }
+  }
+
+  const typedToken = values.token.trim()
+  let token = typedToken
+  if (token === '') {
+    const stored = await deps.readToken()
+    if (stored === undefined || stored.trim() === '') {
+      return {
+        ok: false,
+        baseUrl,
+        timeZone,
+        title: '需要访问令牌',
+        messages: ['当前没有已保存的访问令牌，请填写一个。'],
+      }
+    }
+    token = stored
+  } else {
+    const problem = validateToken(token)
+    if (problem !== undefined) return { ok: false, baseUrl, timeZone, title: '令牌无效', messages: [problem] }
   }
 
   let identity: string
@@ -130,34 +172,31 @@ export async function runSetup(deps: SetupDeps, values: SetupFormValues): Promis
     return {
       ok: false,
       baseUrl,
+      timeZone,
       title: '验证失败',
       messages: [`连接 ${baseUrl} 失败：${describeFailure(error)}`, '设置未保存，现有配置保持不变。'],
     }
   }
 
   const messages: string[] = []
-  const stored = await deps.saveToken(token)
-  messages.push(
-    stored
-      ? '访问令牌已保存到 DSH 凭据库。'
-      : '该 profile 没有可用的凭据库，令牌未能保存；请改用环境变量或 apiToken 配置项。',
-  )
-
-  let saved: SaveBaseUrlOutcome
-  try {
-    saved = await deps.saveBaseUrl(baseUrl)
-  } catch (error) {
-    saved = { status: 'unavailable', detail: `站点地址写入配置失败：${describeFailure(error)}` }
+  if (typedToken === '') {
+    messages.push('沿用已保存的访问令牌。')
+  } else if (await deps.saveToken(typedToken)) {
+    messages.push('访问令牌已保存到 DSH 凭据库。')
+  } else {
+    messages.push('该 profile 没有可用的凭据库，令牌未能保存；请改用环境变量或 apiToken 配置项。')
+    return { ok: false, baseUrl, timeZone, identity, title: '令牌未能保存', messages }
   }
-  if (saved.status === 'saved') messages.push('站点地址已写入插件配置。')
-  else if (saved.status === 'unchanged') messages.push('站点地址与当前配置一致，未改动。')
+
+  let saved: SaveConfigOutcome
+  try {
+    saved = await deps.saveConfig({ baseUrl, timeZone })
+  } catch (error) {
+    saved = { status: 'unavailable', detail: `配置写入失败：${describeFailure(error)}` }
+  }
+  if (saved.status === 'saved') messages.push('站点地址与时区已写入插件配置。')
+  else if (saved.status === 'unchanged') messages.push('配置与当前一致，未改动。')
   else messages.push(saved.detail)
 
-  return {
-    ok: stored,
-    baseUrl,
-    identity,
-    title: stored ? '配置已保存' : '令牌未能保存',
-    messages,
-  }
+  return { ok: true, baseUrl, timeZone, identity, title: '配置已保存', messages }
 }

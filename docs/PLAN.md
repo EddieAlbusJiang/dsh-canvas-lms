@@ -24,8 +24,9 @@ React slot.
 | Rendering | Server-rendered HTML with an inline stylesheet using `prefers-color-scheme`; no JavaScript, no external resources, no `text/html` from user input. |
 | Token handling | Never written into the HTML and never echoed back; the input is `type=password` with an empty value. |
 | Cross-site posts | Rejected by `Sec-Fetch-Site` and `Origin`, matching the advertised URL or the `Host` header. A request without `Origin` (a non-browser client) is allowed. The page must send `Referrer-Policy: same-origin`, never `no-referrer`: under `no-referrer` Chromium serialises a same-origin form POST's `Origin` as `null`, which the Host's admission layer refuses with 403 before the route runs. |
-| Order of effects | Canvas verification first, so a typo cannot overwrite a working configuration; the token is stored second, the site address third. |
-| Persistence | Token → credential record `dsh-canvas-lms/token` (no restart). Site address → `configEditor.edit` on the row, which restarts the plugin once. |
+| Blank fields | Every field is optional: an empty site, token or time zone keeps the value already in effect, so one setting can be changed without retyping the others. A blank token with nothing stored is an error, because there would be nothing to verify with. |
+| Order of effects | Canvas verification first, so a typo cannot overwrite a working configuration; the token is stored second, the configuration third. |
+| Persistence | Token → credential record `dsh-canvas-lms/token` (no restart). Site address and time zone → `configEditor.edit` on the row, which restarts the plugin once. Only values that differ from the current ones are written. |
 | Missing services | No `webServer` → the `canvas_setup` tool says the page is unavailable. No `configEditor` → the page saves the token and tells the user to edit `baseUrl` in the patch. |
 
 The package follows the conventions already used by `dsh-wechat-moss` in this

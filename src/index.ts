@@ -16,7 +16,7 @@ import { CanvasApiError, describeFailure } from './errors.js'
 import { firstText } from './format.js'
 import { TOKEN_RECORD_KEY, CanvasService, type ResolvedToken } from './service.js'
 import { renderSetupNoticePage, renderSetupPage, renderSetupResultPage } from './setup-page.js'
-import { originAllowed, parseSetupForm, runSetup, type SaveBaseUrlOutcome } from './setup.js'
+import { originAllowed, parseSetupForm, runSetup, type SaveConfigOutcome } from './setup.js'
 import { registerCanvasTools, type ToolHostContext } from './tools.js'
 
 export const name = 'dsh-canvas-lms'
@@ -180,24 +180,36 @@ export function apply(ctx: PluginContext, rawConfig: unknown): void {
 
   registerCanvasTools(ctx, service, { writeToken, openSetup })
 
-  /** Persist a new site address through the config editor, when available. */
-  const saveBaseUrl = async (baseUrl: string): Promise<SaveBaseUrlOutcome> => {
-    if (baseUrl === config.baseUrl) return { status: 'unchanged' }
+  /** Persist the site and time zone through the config editor, when available. */
+  const saveConfig = async (change: { baseUrl: string; timeZone: string }): Promise<SaveConfigOutcome> => {
+    if (change.baseUrl === config.baseUrl && change.timeZone === config.timeZone) return { status: 'unchanged' }
     const editor = ctx.get('configEditor') as Partial<ConfigEditor> | undefined
     const entry = ctx.fiber?.entry
     if (editor === undefined || typeof editor.edit !== 'function' || entry === undefined) {
       return {
         status: 'unavailable',
-        detail: `无法自动写入插件配置（没有可用的 configEditor）。请在 profile 的 cordis.patch.yml 中把 baseUrl 改为 ${baseUrl}。`,
+        detail:
+          '无法自动写入插件配置（没有可用的 configEditor）。请在 profile 的 cordis.patch.yml 中把 ' +
+          `baseUrl 改为 ${change.baseUrl}、timeZone 改为 ${change.timeZone}。`,
       }
     }
-    await editor.edit(entry, (current) => ({ ...current, baseUrl }))
+    await editor.edit(entry, (current) => ({ ...current, ...change }))
     // The editor drops an override that repeats the inherited value; report that
     // as "unchanged" rather than promising a write that did not happen.
-    const rows = editor.configuration?.()
-    const row = rows?.find((candidate) => candidate.entry === entry)
-    if (row !== undefined && row.override?.baseUrl !== baseUrl) return { status: 'unchanged' }
+    const row = editor.configuration?.().find((candidate) => candidate.entry === entry)
+    if (row !== undefined && (row.override?.baseUrl !== change.baseUrl || row.override?.timeZone !== change.timeZone)) {
+      return { status: 'unchanged' }
+    }
     return { status: 'saved' }
+  }
+
+  /** The stored token, for a submission that leaves the field blank. */
+  const readToken = async (): Promise<string | undefined> => {
+    try {
+      return (await resolveToken()).token
+    } catch {
+      return undefined
+    }
   }
 
   /** Prove a candidate site and token by reading the account behind them. */
@@ -245,12 +257,14 @@ export function apply(ctx: PluginContext, rawConfig: unknown): void {
       }
 
       if (request.method === 'GET' || request.method === 'HEAD') {
+        const tokenSource = await tokenSourceLabel()
         send(
           200,
           renderSetupPage({
             baseUrl: config.baseUrl,
-            tokenSource: await tokenSourceLabel(),
             timeZone: config.timeZone,
+            tokenSource,
+            hasToken: tokenSource !== '未配置',
           }),
         )
         return
@@ -287,7 +301,17 @@ export function apply(ctx: PluginContext, rawConfig: unknown): void {
         return
       }
 
-      const outcome = await runSetup({ verify, saveToken: writeToken, saveBaseUrl }, parseSetupForm(body))
+      const outcome = await runSetup(
+        {
+          currentBaseUrl: config.baseUrl,
+          currentTimeZone: config.timeZone,
+          readToken,
+          verify,
+          saveToken: writeToken,
+          saveConfig,
+        },
+        parseSetupForm(body),
+      )
       send(outcome.ok ? 200 : 400, renderSetupResultPage(outcome))
     },
   }

@@ -23,8 +23,11 @@ in-process cache.
 1. Install this directory as a DSH bundle (**Plugins** > **Add plugin**).
 2. Ask the agent to run `canvas_setup`. It answers with a local URL such as
    `http://127.0.0.1:3080/canvas/setup`; open it, enter the Canvas site address
-   (for example `https://oc.sjtu.edu.cn`) and a personal access token
-   (*Account* > *Settings* > *New Access Token*), then press **保存并验证**.
+   (for example `https://oc.sjtu.edu.cn`), a personal access token
+   (*Account* > *Settings* > *New Access Token*), and optionally the IANA time
+   zone used to phrase due dates, then press **保存并验证**. Any field left
+   blank keeps its current value, so changing one setting never means retyping
+   the rest.
    The page proves both against Canvas before saving: the token goes to the DSH
    credential store, and the site address is written into the plugin config.
 3. Without a browser, pass the token instead — `canvas_setup` with a `token`

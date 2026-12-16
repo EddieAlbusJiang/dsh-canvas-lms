@@ -65,6 +65,8 @@ export interface SetupPageState {
   baseUrl: string
   /** Where the current token comes from, already worded for display. */
   tokenSource: string
+  /** Whether a token is available, so the field can say "leave blank to keep". */
+  hasToken: boolean
   /** Effective IANA zone, shown read-only. */
   timeZone: string
   /** Shown above the form when the last submission failed. */
@@ -80,24 +82,28 @@ export interface SetupPageState {
  */
 export function renderSetupPage(state: SetupPageState): string {
   const error = state.error === undefined ? '' : `<p class="fail">${escapeHtml(state.error)}</p>`
+  const tokenPlaceholder = state.hasToken ? '留空继续使用已保存的令牌' : '粘贴访问令牌'
   const body = `<h1>Canvas LMS 配置</h1>
 <p class="fail" id="framed-note" hidden>本页正被嵌在框架里打开，此时浏览器会把提交标记为不可信来源，DSH 会拒绝保存。
 请点下面的「在新标签页打开」后重试。</p>
-<p class="muted">填写站点地址与个人访问令牌。保存时会先向 Canvas 验证，通过后才写入设置。</p>
+<p class="muted">保存时会先向 Canvas 验证，通过后才写入设置。<strong>任何一项留空，表示沿用当前设置</strong>，所以只改一项时不必重填其余内容。</p>
 ${error}
 <form method="post" action="/canvas/setup">
   <label for="baseUrl">Canvas 站点地址</label>
-  <input id="baseUrl" name="baseUrl" type="url" value="${escapeHtml(state.baseUrl)}" placeholder="https://oc.sjtu.edu.cn" required autocomplete="off" spellcheck="false">
+  <input id="baseUrl" name="baseUrl" type="url" value="${escapeHtml(state.baseUrl)}" placeholder="${state.baseUrl === '' ? 'https://oc.sjtu.edu.cn' : '留空沿用当前站点'}" autocomplete="off" spellcheck="false">
   <label for="token">个人访问令牌</label>
-  <input id="token" name="token" type="password" value="" placeholder="粘贴访问令牌" required autocomplete="off" spellcheck="false">
+  <input id="token" name="token" type="password" value="" placeholder="${tokenPlaceholder}" autocomplete="off" spellcheck="false">
   <p class="muted">Canvas：账户 → 设置 → 新建访问令牌（New Access Token）。令牌保存在 DSH 凭据库，不写入配置文件。</p>
+  <label for="timeZone">时区（IANA 名称）</label>
+  <input id="timeZone" name="timeZone" type="text" value="${escapeHtml(state.timeZone)}" placeholder="留空沿用 ${escapeHtml(state.timeZone)}" autocomplete="off" spellcheck="false">
+  <p class="muted">用于判断“今天”和显示截止时间，例如 Asia/Shanghai。</p>
   <button type="submit">保存并验证</button>
 </form>
 <h2>当前状态</h2>
 <ul class="muted">
   <li>已配置站点：${state.baseUrl === '' ? '未配置' : escapeHtml(state.baseUrl)}</li>
   <li>令牌来源：${escapeHtml(state.tokenSource)}</li>
-  <li>时区：${escapeHtml(state.timeZone)}（如需修改请编辑插件配置）</li>
+  <li>时区：${escapeHtml(state.timeZone)}</li>
 </ul>
 <p class="muted"><a href="/canvas/setup" target="_blank" rel="noopener noreferrer">在新标签页打开</a> · <a href="/">返回 DSH</a></p>
 <script>
